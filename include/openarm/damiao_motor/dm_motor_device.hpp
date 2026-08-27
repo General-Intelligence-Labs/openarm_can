@@ -32,6 +32,8 @@ public:
     explicit DMCANDevice(Motor& motor, canid_t recv_can_mask, bool use_fd);
     void callback(const can_frame& frame);
     void callback(const canfd_frame& frame);
+    void callback(const can_frame& frame, int64_t rx_ns) override;
+    void callback(const canfd_frame& frame, int64_t rx_ns) override;
 
     // Create frame from data array
     can_frame create_can_frame(canid_t send_can_id, std::vector<uint8_t> data);

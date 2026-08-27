@@ -79,6 +79,12 @@ bool CANSocket::initialize_socket(const std::string& interface) {
         return false;
     }
 
+    // Ask the kernel to deliver its per-frame RX timestamp (taken in the
+    // driver's receive path) as ancillary data. Best-effort: a kernel that
+    // refuses just means read_*_frame(frame, rx_ns) reports rx_ns = 0.
+    int enable_ts = 1;
+    setsockopt(socket_fd_, SOL_SOCKET, SO_TIMESTAMPNS, &enable_ts, sizeof(enable_ts));
+
     return true;
 }
 
@@ -108,15 +114,55 @@ bool CANSocket::write_canfd_frame(const canfd_frame& frame) {
 }
 
 bool CANSocket::read_can_frame(can_frame& frame) {
-    if (!is_initialized()) return false;
-    ssize_t bytes_read = read(socket_fd_, &frame, sizeof(frame));
-    return bytes_read == sizeof(frame);
+    int64_t rx_ns;
+    return read_can_frame(frame, rx_ns);
 }
 
 bool CANSocket::read_canfd_frame(canfd_frame& frame) {
+    int64_t rx_ns;
+    return read_canfd_frame(frame, rx_ns);
+}
+
+namespace {
+// recvmsg for exactly one frame, extracting the SO_TIMESTAMPNS cmsg.
+ssize_t read_frame_with_ts(int fd, void* frame, size_t frame_size, int64_t& rx_ns) {
+    rx_ns = 0;
+    struct iovec iov;
+    iov.iov_base = frame;
+    iov.iov_len = frame_size;
+    // One timespec plus slack; CMSG_SPACE keeps alignment right.
+    char control[CMSG_SPACE(sizeof(struct timespec)) + 64];
+    struct msghdr msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control;
+    msg.msg_controllen = sizeof(control);
+    ssize_t n = recvmsg(fd, &msg, 0);
+    if (n <= 0) return n;
+    for (struct cmsghdr* cmsg = CMSG_FIRSTHDR(&msg); cmsg != nullptr;
+         cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+        if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_TIMESTAMPNS) {
+            struct timespec ts;
+            memcpy(&ts, CMSG_DATA(cmsg), sizeof(ts));
+            rx_ns = static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
+            break;
+        }
+    }
+    return n;
+}
+}  // namespace
+
+bool CANSocket::read_can_frame(can_frame& frame, int64_t& rx_ns) {
     if (!is_initialized()) return false;
-    ssize_t bytes_read = read(socket_fd_, &frame, sizeof(frame));
-    return bytes_read == sizeof(frame);
+    return read_frame_with_ts(socket_fd_, &frame, sizeof(frame), rx_ns) ==
+           static_cast<ssize_t>(sizeof(frame));
+}
+
+bool CANSocket::read_canfd_frame(canfd_frame& frame, int64_t& rx_ns) {
+    if (!is_initialized()) return false;
+    return read_frame_with_ts(socket_fd_, &frame, sizeof(frame), rx_ns) ==
+           static_cast<ssize_t>(sizeof(frame));
 }
 
 bool CANSocket::is_data_available(int timeout_us) {

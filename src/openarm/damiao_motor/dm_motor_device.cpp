@@ -34,7 +34,9 @@ std::vector<uint8_t> DMCANDevice::get_data_from_frame(const can_frame& frame) {
 std::vector<uint8_t> DMCANDevice::get_data_from_frame(const canfd_frame& frame) {
     return std::vector<uint8_t>(frame.data, frame.data + frame.len);
 }
-void DMCANDevice::callback(const can_frame& frame) {
+void DMCANDevice::callback(const can_frame& frame) { callback(frame, 0); }
+
+void DMCANDevice::callback(const can_frame& frame, int64_t rx_ns) {
     if (use_fd_) {
         std::cerr << "WARNING: WRONG CALLBACK FUNCTION" << std::endl;
         return;
@@ -49,7 +51,7 @@ void DMCANDevice::callback(const can_frame& frame) {
                 StateResult result = CanPacketDecoder::parse_motor_state_data(motor_, data);
                 if (frame.can_id == motor_.get_recv_can_id() && result.valid) {
                     motor_.update_state(result.position, result.velocity, result.torque,
-                                        result.t_mos, result.t_rotor);
+                                        result.t_mos, result.t_rotor, rx_ns);
                 }
             }
             break;
@@ -67,7 +69,9 @@ void DMCANDevice::callback(const can_frame& frame) {
     }
 }
 
-void DMCANDevice::callback(const canfd_frame& frame) {
+void DMCANDevice::callback(const canfd_frame& frame) { callback(frame, 0); }
+
+void DMCANDevice::callback(const canfd_frame& frame, int64_t rx_ns) {
     if (not use_fd_) {
         std::cerr << "WARNING: CANFD MODE NOT ENABLED" << std::endl;
         return;
@@ -83,7 +87,7 @@ void DMCANDevice::callback(const canfd_frame& frame) {
         StateResult result = CanPacketDecoder::parse_motor_state_data(motor_, data);
         if (result.valid) {
             motor_.update_state(result.position, result.velocity, result.torque, result.t_mos,
-                                result.t_rotor);
+                                result.t_rotor, rx_ns);
         }
     } else if (callback_mode_ == PARAM) {
         ParamResult result = CanPacketDecoder::parse_motor_param_data(data);

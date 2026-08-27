@@ -34,6 +34,12 @@ public:
 
     virtual void callback(const can_frame& frame) = 0;
     virtual void callback(const canfd_frame& frame) = 0;
+    // Timestamped variants: rx_ns is the kernel's receive time for THIS frame
+    // (CLOCK_REALTIME ns; 0 = unavailable). Non-pure with a forwarding
+    // default so existing subclasses keep compiling; a device that cares
+    // (e.g. a motor stamping its state) overrides these instead.
+    virtual void callback(const can_frame& frame, int64_t /*rx_ns*/) { callback(frame); }
+    virtual void callback(const canfd_frame& frame, int64_t /*rx_ns*/) { callback(frame); }
 
     canid_t get_send_can_id() const { return send_can_id_; }
     canid_t get_recv_can_id() const { return recv_can_id_; }

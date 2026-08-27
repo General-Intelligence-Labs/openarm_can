@@ -223,6 +223,7 @@ NB_MODULE(openarm_can, m) {
         .def("get_torque", &Motor::get_torque)
         .def("get_state_tmos", &Motor::get_state_tmos)
         .def("get_state_trotor", &Motor::get_state_trotor)
+        .def("get_state_stamp_ns", &Motor::get_state_stamp_ns)
         .def("get_send_can_id", &Motor::get_send_can_id)
         .def("get_recv_can_id", &Motor::get_recv_can_id)
         .def("get_motor_type", &Motor::get_motor_type)
@@ -343,9 +344,18 @@ NB_MODULE(openarm_can, m) {
             },
             nb::arg("data"))
         .def("write_can_frame", &CANSocket::write_can_frame, nb::arg("frame"))
-        .def("read_can_frame", &CANSocket::read_can_frame, nb::arg("frame"))
+        // Explicit casts: the timestamped overloads make the bare name
+        // ambiguous. Python keeps the 1-arg form; the rx stamp surfaces via
+        // Motor.get_state_stamp_ns().
+        .def("read_can_frame",
+             static_cast<bool (CANSocket::*)(can_frame&)>(
+                 &CANSocket::read_can_frame),
+             nb::arg("frame"))
         .def("write_canfd_frame", &CANSocket::write_canfd_frame, nb::arg("frame"))
-        .def("read_canfd_frame", &CANSocket::read_canfd_frame, nb::arg("frame"));
+        .def("read_canfd_frame",
+             static_cast<bool (CANSocket::*)(canfd_frame&)>(
+                 &CANSocket::read_canfd_frame),
+             nb::arg("frame"));
 
     // ============================================================================
     // LINUX CAN FRAME STRUCTURES

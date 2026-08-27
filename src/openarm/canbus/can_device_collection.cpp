@@ -59,4 +59,18 @@ void CANDeviceCollection::dispatch_frame_callback(canfd_frame& frame) {
     // networks)
 }
 
+void CANDeviceCollection::dispatch_frame_callback(can_frame& frame, int64_t rx_ns) {
+    auto it = devices_.find(frame.can_id);
+    if (it != devices_.end()) {
+        it->second->callback(frame, rx_ns);
+    }
+}
+
+void CANDeviceCollection::dispatch_frame_callback(canfd_frame& frame, int64_t rx_ns) {
+    auto it = devices_.find(frame.can_id);
+    if (it != devices_.end()) {
+        it->second->callback(frame, rx_ns);
+    }
+}
+
 }  // namespace openarm::canbus

@@ -36,6 +36,12 @@ public:
     double get_torque() const { return state_tau_; }
     int get_state_tmos() const { return state_tmos_; }
     int get_state_trotor() const { return state_trotor_; }
+    // Kernel receive time of the frame the current state was parsed from
+    // (CLOCK_REALTIME ns; 0 = never stamped). The motor samples its encoder
+    // when it PROCESSES a command/refresh frame and replies within tens of
+    // microseconds, so this is a tight upper bound on the sample instant —
+    // without any userspace scheduling delay in it.
+    int64_t get_state_stamp_ns() const { return state_stamp_ns_; }
 
     // Motor property getters
     uint32_t get_send_can_id() const { return send_can_id_; }
@@ -53,7 +59,8 @@ public:
 
 protected:
     // State update methods
-    void update_state(double q, double dq, double tau, int tmos, int trotor);
+    void update_state(double q, double dq, double tau, int tmos, int trotor,
+                      int64_t rx_ns = 0);
     void set_state_tmos(int tmos);
     void set_state_trotor(int trotor);
     void set_enabled(bool enabled);
@@ -69,6 +76,7 @@ protected:
 
     // Current state
     double state_q_, state_dq_, state_tau_;
+    int64_t state_stamp_ns_ = 0;
     int state_tmos_, state_trotor_;
 
     // Parameter storage

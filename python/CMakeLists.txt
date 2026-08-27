@@ -33,6 +33,7 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
 endif()
 macro(ocp_prepare_fetchcontent)
   set(BUILD_SHARED_LIBS OFF)
+  set(OPENARM_BUILD_CLI OFF)
   set(BUILD_TESTING OFF)
   set(CMAKE_COMPILE_WARNING_AS_ERROR FALSE)
   set(CMAKE_EXPORT_NO_PACKAGE_REGISTRY TRUE)
@@ -89,15 +90,28 @@ function(ocp_ensure_openarm_can)
     return()
   endif()
 
-  fetchcontent_declare(
-    openarm_can
-    ${OCP_FETCH_CONTENT_COMMON_OPTIONS}
-    GIT_REPOSITORY "https://github.com/enactic/openarm_can.git"
-    GIT_TAG "${openarm_can_python_VERSION}"
-    # We can use FIND_PACKAGE_ARGS when we require CMake 3.24 or later.
-    #
-    # FIND_PACKAGE_ARGS NAMES OpenArmCAN
-  )
+  # Prefer the CHECKED-OUT parent tree when this python/ dir sits inside the
+  # openarm_can repo: fetching the release tag from upstream here would
+  # silently compile a DIFFERENT source than the one beside this file — a
+  # fork's patches would build a wheel without themselves in it. The git
+  # fetch remains the path for a standalone sdist, which ships no parent.
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../CMakeLists.txt"
+     AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../src/openarm")
+    fetchcontent_declare(
+      openarm_can
+      ${OCP_FETCH_CONTENT_COMMON_OPTIONS}
+      SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  else()
+    fetchcontent_declare(
+      openarm_can
+      ${OCP_FETCH_CONTENT_COMMON_OPTIONS}
+      GIT_REPOSITORY "https://github.com/enactic/openarm_can.git"
+      GIT_TAG "${openarm_can_python_VERSION}"
+      # We can use FIND_PACKAGE_ARGS when we require CMake 3.24 or later.
+      #
+      # FIND_PACKAGE_ARGS NAMES OpenArmCAN
+    )
+  endif()
   ocp_prepare_fetchcontent()
   fetchcontent_makeavailable(openarm_can)
   if(openarm_can_SOURCE_DIR)

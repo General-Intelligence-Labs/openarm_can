@@ -32,6 +32,8 @@ public:
     void remove_device(const std::shared_ptr<CANDevice>& device);
     void dispatch_frame_callback(can_frame& frame);
     void dispatch_frame_callback(canfd_frame& frame);
+    void dispatch_frame_callback(can_frame& frame, int64_t rx_ns);
+    void dispatch_frame_callback(canfd_frame& frame, int64_t rx_ns);
     const std::map<canid_t, std::shared_ptr<CANDevice>>& get_devices() const { return devices_; }
     canbus::CANSocket& get_can_socket() const { return can_socket_; }
     int get_socket_fd() const { return can_socket_.get_socket_fd(); }

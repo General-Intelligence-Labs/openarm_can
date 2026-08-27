@@ -15,6 +15,8 @@
 #pragma once
 
 #include <linux/can.h>
+
+#include <cstdint>
 #include <linux/can/raw.h>
 
 #include <stdexcept>
@@ -58,6 +60,12 @@ public:
     // read can_frame or canfd_frame
     bool read_can_frame(can_frame& frame);
     bool read_canfd_frame(canfd_frame& frame);
+    // As above, but also return the KERNEL's receive timestamp for the frame
+    // (CLOCK_REALTIME nanoseconds, taken in the driver's RX path — i.e. before
+    // any userspace scheduling delay). rx_ns is 0 if no timestamp was
+    // delivered. Requires SO_TIMESTAMPNS, enabled at socket init.
+    bool read_can_frame(can_frame& frame, int64_t& rx_ns);
+    bool read_canfd_frame(canfd_frame& frame, int64_t& rx_ns);
 
     // check if data is available for reading (non-blocking)
     bool is_data_available(int timeout_us = 100);

@@ -96,12 +96,16 @@ void OpenArm::recv_all(int first_timeout_us) {
     // done with caution.
     int timeout_us = first_timeout_us;
 
+    // Each frame carries the KERNEL's receive timestamp through to the
+    // device, so a motor's state records when its reply actually hit the
+    // driver rather than when userspace got scheduled to drain it.
+    int64_t rx_ns = 0;
     // CAN FD
     if (enable_fd_) {
         canfd_frame response_frame;
         while (can_socket_->is_data_available(timeout_us) &&
-               can_socket_->read_canfd_frame(response_frame)) {
-            master_can_device_collection_->dispatch_frame_callback(response_frame);
+               can_socket_->read_canfd_frame(response_frame, rx_ns)) {
+            master_can_device_collection_->dispatch_frame_callback(response_frame, rx_ns);
             timeout_us = 0;
         }
     }
@@ -109,8 +113,8 @@ void OpenArm::recv_all(int first_timeout_us) {
     else {
         can_frame response_frame;
         while (can_socket_->is_data_available(timeout_us) &&
-               can_socket_->read_can_frame(response_frame)) {
-            master_can_device_collection_->dispatch_frame_callback(response_frame);
+               can_socket_->read_can_frame(response_frame, rx_ns)) {
+            master_can_device_collection_->dispatch_frame_callback(response_frame, rx_ns);
             timeout_us = 0;
         }
     }

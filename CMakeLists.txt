@@ -126,6 +126,12 @@ install(TARGETS openarm-can-demo DESTINATION ${CMAKE_INSTALL_BINDIR})
 # ==============================================================================
 # OpenArm Unified CLI Tool (openarm-can)
 # ==============================================================================
+# Guarded so consumers that only want the LIBRARY (the Python bindings fetch
+# this file as a subproject) can configure without CLI11 installed — the CLI
+# targets were already excluded from their build, but the REQUIRED
+# find_package still failed at configure time.
+option(OPENARM_BUILD_CLI "Build the openarm-can CLI tool" ON)
+if(OPENARM_BUILD_CLI)
 find_package(CLI11 REQUIRED)
 add_executable(
   openarm-can-cli
@@ -157,6 +163,7 @@ install(
   FILES setup/openarm-can-cli.bash
   DESTINATION ${CMAKE_INSTALL_DATADIR}/bash-completion/completions
   RENAME openarm-can-cli)
+endif()
 
 # Add tests
 if(BUILD_TESTING)
